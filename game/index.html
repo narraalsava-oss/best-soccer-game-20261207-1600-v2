@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="icon" href="data:,">
+<title>GARUDA STREET CUP — 3D Street Football</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0e22; font-family: Arial, Helvetica, sans-serif; color: #fff; }
+  #gl { position: fixed; inset: 0; }
+  #gl canvas { display: block; }
+  .hidden { display: none !important; }
+  /* ---- HUD ---- */
+  #hud { position: fixed; top: 0; left: 0; right: 0; padding: 10px 16px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 5; text-shadow: 0 2px 4px rgba(0,0,0,.7); }
+  #hud .side { width: 220px; font-size: 13px; line-height: 1.5; opacity: .95; }
+  #hud .side.right { text-align: right; }
+  #hud .round { color: #ffd23e; font-weight: 900; letter-spacing: 1px; }
+  #scoreboard { background: rgba(8,12,28,.82); border: 1px solid rgba(255,255,255,.25); border-radius: 12px; padding: 8px 22px; text-align: center; min-width: 250px; }
+  #scoreboard .teams { font-size: 20px; font-weight: 900; letter-spacing: 1px; }
+  #scoreboard .teams b { color: #ffd23e; font-size: 26px; margin: 0 10px; }
+  #clock { font-size: 15px; font-weight: 700; color: #fff; margin-top: 2px; }
+  #stamina-wrap { position: fixed; left: 16px; bottom: 54px; width: 170px; z-index: 5; pointer-events: none; }
+  #stamina-wrap .lbl { font-size: 11px; letter-spacing: 1px; opacity: .85; margin-bottom: 3px; text-shadow: 0 1px 3px #000; }
+  #stamina-bar { height: 10px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.35); border-radius: 6px; overflow: hidden; }
+  #stamina-fill { height: 100%; width: 100%; background: #2ee66b; }
+  #charge-wrap { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); width: 260px; z-index: 5; pointer-events: none; text-align: center; }
+  #charge-wrap .lbl { font-size: 12px; font-weight: 900; letter-spacing: 2px; color: #ffd23e; text-shadow: 0 2px 4px #000; }
+  #charge-bar { height: 12px; background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.4); border-radius: 7px; overflow: hidden; margin-top: 3px; }
+  #charge-fill { height: 100%; width: 0%; background: #ffd23e; }
+  #controls { position: fixed; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 13px; opacity: .92; z-index: 5; pointer-events: none; text-shadow: 0 1px 3px #000; }
+  #mute-label { position: fixed; right: 16px; bottom: 54px; font-size: 11px; opacity: .7; z-index: 5; }
+  /* ---- Banner ---- */
+  #banner { position: fixed; left: 0; right: 0; top: 34%; text-align: center; z-index: 8; pointer-events: none; }
+  #banner-big { font-size: 84px; font-weight: 900; color: #ffd23e; -webkit-text-stroke: 2px #7a4d00; text-shadow: 0 6px 0 rgba(0,0,0,.45), 0 0 34px rgba(255,210,62,.55); letter-spacing: 2px; }
+  #banner-sub { font-size: 22px; font-weight: 700; margin-top: 4px; text-shadow: 0 2px 6px #000; }
+  /* ---- Screens ---- */
+  .screen { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(10,14,34,.55) 0%, rgba(10,14,34,.88) 100%); text-align: center; padding: 20px; }
+  .screen h1 { font-size: 64px; font-weight: 900; letter-spacing: 3px; color: #fff; text-shadow: 0 4px 0 rgba(0,0,0,.5); }
+  .screen h1 .gold { color: #ffd23e; }
+  .screen .sub { font-size: 18px; opacity: .9; margin: 10px 0 22px; }
+  .btn { pointer-events: auto; cursor: pointer; background: #ffd23e; color: #1a1405; font-weight: 900; font-size: 18px; letter-spacing: 1px; border: none; border-radius: 10px; padding: 14px 34px; margin-top: 18px; box-shadow: 0 4px 0 #a88400; }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #a88400; }
+  .hint { font-size: 14px; opacity: .85; line-height: 1.8; margin-top: 16px; }
+  .hint b { color: #ffd23e; }
+  #team-cards { display: grid; grid-template-columns: repeat(3, 240px); gap: 14px; margin: 8px 0; }
+  .team-card { background: rgba(16,22,48,.9); border: 2px solid rgba(255,255,255,.18); border-radius: 12px; padding: 14px; text-align: left; cursor: pointer; }
+  .team-card.selected { border-color: #ffd23e; background: rgba(50,42,10,.92); }
+  .team-badge { display: inline-block; width: 46px; height: 46px; line-height: 46px; text-align: center; border-radius: 50%; font-weight: 900; font-size: 13px; margin-bottom: 8px; }
+  .team-name { font-weight: 900; font-size: 17px; }
+  .team-trait { font-size: 13px; color: #ffd23e; margin: 3px 0 8px; }
+  .stat { display: flex; align-items: center; gap: 8px; font-size: 11px; margin-top: 4px; }
+  .stat span { width: 58px; opacity: .8; }
+  .stat .bar { flex: 1; height: 7px; background: rgba(255,255,255,.15); border-radius: 4px; overflow: hidden; }
+  .stat .bar i { display: block; height: 100%; background: #2ee66b; }
+  #ladder-title { font-size: 46px; font-weight: 900; color: #ffd23e; letter-spacing: 2px; }
+  #ladder-opp { font-size: 20px; margin-top: 10px; }
+  #ladder-dots { font-size: 26px; letter-spacing: 8px; margin-top: 14px; color: #ffd23e; }
+  #end-title { font-size: 44px; font-weight: 900; }
+  #end-score { font-size: 44px; font-weight: 900; margin-top: 12px; }
+  #end-sub { font-size: 16px; opacity: .85; margin-top: 6px; }
+  #end-stats { font-size: 16px; line-height: 1.9; margin-top: 14px; }
+  #end-stats b { color: #ffd23e; }
+  #pause-overlay { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; background: rgba(5,8,20,.7); font-size: 40px; font-weight: 900; letter-spacing: 3px; }
+  /* ---- Touch ---- */
+  #touch { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+  #joy { position: absolute; left: 22px; bottom: 90px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.3); pointer-events: auto; }
+  #stick { position: absolute; left: 38px; top: 38px; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.45); }
+  .tbtn { position: absolute; bottom: 100px; width: 74px; height: 74px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); background: rgba(8,12,28,.65); color: #fff; font-weight: 900; font-size: 12px; pointer-events: auto; }
+  #btn-shoot { right: 24px; background: rgba(226,59,59,.75); }
+  #btn-pass { right: 108px; }
+  #btn-slide { right: 192px; }
+  @media (pointer: fine) { #touch { display: none; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<div id="gl"></div>
+
+<div id="hud" class="hidden">
+  <div class="side"><div class="round" id="round-label">QUARTER-FINAL</div><div id="team-home">GARUDA MERAH vs KAMPUNG UNITED</div></div>
+  <div id="scoreboard"><div class="teams"><span id="score-home">GRD</span><b id="score-num">0 - 0</b><span id="score-away">KPG</span></div><div id="clock">2:00</div></div>
+  <div class="side right"><div>CUP</div><div id="cup-dots">●○○○</div></div>
+</div>
+
+<div id="stamina-wrap" class="hidden"><div class="lbl">SPRINT STAMINA</div><div id="stamina-bar"><div id="stamina-fill"></div></div></div>
+<div id="charge-wrap" class="hidden"><div class="lbl">POWER — RELEASE TO SHOOT</div><div id="charge-bar"><div id="charge-fill"></div></div></div>
+<div id="controls">WASD / ARROWS move &nbsp;•&nbsp; HOLD SPACE shoot (release to strike — over 85% swerves!) &nbsp;•&nbsp; K pass &nbsp;•&nbsp; SHIFT sprint &nbsp;•&nbsp; L slide tackle &nbsp;•&nbsp; P pause</div>
+<div id="mute-label">MUTE (M)</div>
+
+<div id="banner" class="hidden"><div id="banner-big">GOOOL!</div><div id="banner-sub"></div></div>
+
+<div id="screen-title" class="screen">
+  <h1>GARUDA <span class="gold">STREET CUP</span></h1>
+  <div class="sub">3D night street football under the floodlights — charged shots, sprint stamina, slide tackles, and a keeper who dives late like a human.</div>
+  <button class="btn" id="title-btn">KICK OFF — ENTER</button>
+  <div class="hint"><b>WASD</b> move &nbsp;•&nbsp; <b>HOLD SPACE</b> charge a shot, release to strike &nbsp;•&nbsp; <b>K</b> pass &nbsp;•&nbsp; <b>SHIFT</b> sprint &nbsp;•&nbsp; <b>L</b> slide tackle<br>Win 4 rounds to lift the cup. 2-minute matches, golden goal if tied.</div>
+</div>
+
+<div id="screen-select" class="screen hidden">
+  <h1>PICK YOUR <span class="gold">STREET TEAM</span></h1>
+  <div class="sub">Every team plays differently — pace, power and stamina change how it feels</div>
+  <div id="team-cards"></div>
+  <button class="btn" id="select-btn">ENTER TO KICK OFF</button>
+</div>
+
+<div id="screen-ladder" class="screen hidden">
+  <div id="ladder-title">QUARTER-FINAL</div>
+  <div id="ladder-opp">KAMPUNG UNITED — Rookie street side</div>
+  <div id="ladder-dots">●○○○</div>
+  <button class="btn" id="ladder-btn">ENTER — START THE MATCH</button>
+</div>
+
+<div id="screen-end" class="screen hidden">
+  <div id="end-title">YOU WIN THE ROUND!</div>
+  <div id="end-score">GRD 3 - 1 PSM</div>
+  <div id="end-sub">SEMI-FINAL • Full time</div>
+  <div id="end-stats"></div>
+  <button class="btn" id="end-btn">ENTER — NEXT ROUND</button>
+</div>
+
+<div id="pause-overlay" class="hidden">PAUSED</div>
+
+<div id="touch" class="hidden">
+  <div id="joy"><div id="stick"></div></div>
+  <button class="tbtn" id="btn-shoot">SHOOT</button>
+  <button class="tbtn" id="btn-pass">PASS</button>
+  <button class="tbtn" id="btn-slide">SLIDE</button>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
